@@ -26,6 +26,12 @@ node main.ts
 Writes the line to `$MAKEFUN_OUTPUT_DIR/entry.txt` (default `/output`).
 No dependencies, deterministic — every run produces the same bytes.
 
+Check the bounty gate without writing output:
+
+```sh
+node main.ts --check
+```
+
 ## Entry
 
 Built for the [make.fun bounty](https://make.fun/bounty/u-azazex-your-cat-s-one-line-review-of-your-life-101bca70)

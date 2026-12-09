@@ -12,8 +12,8 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-// The review, workshopped from 12 candidates in this session and picked
-// for cat voice first, then comic timing, originality and economy:
+// The review, workshopped from 12 candidates and picked for cat voice
+// first, then comic timing, originality and economy:
 //   - Voice: the cat reframes the human's own word ("hustle") and judges
 //     the career through the food bowl — the human is staff, the cat is
 //     the landlord collecting what it is owed.
@@ -24,13 +24,51 @@ import { join } from "node:path";
 const REVIEW =
   'He calls it "hustle." I call it leaving at dawn, returning at midnight, and tipping the food bowl like a landlord. The rent is due. So is my dinner.';
 
+// The bounty gate, checked before anything is written:
+// one line, 1-199 characters, not whitespace-only.
+const GATE = { minChars: 1, maxChars: 199 } as const;
+
+interface GateReport {
+  ok: boolean;
+  chars: number;
+  bytes: number;
+  words: number;
+  problems: string[];
+}
+
+function validateReview(text: string): GateReport {
+  const problems: string[] = [];
+  if (text.length < GATE.minChars || text.length > GATE.maxChars) {
+    problems.push(
+      `length ${text.length} chars is outside the ${GATE.minChars}-${GATE.maxChars} gate`,
+    );
+  }
+  if (text.includes("\n") || text.includes("\r")) {
+    problems.push("review must be a single line");
+  }
+  if (text.trim().length === 0) {
+    problems.push("review must not be whitespace-only");
+  }
+  return {
+    ok: problems.length === 0,
+    chars: text.length,
+    bytes: Buffer.byteLength(text, "utf8"),
+    words: text.trim().split(/\s+/).length,
+    problems,
+  };
+}
+
 function printUsage(): void {
   console.log(
     [
-      "Usage: node main.ts",
+      "Usage: node main.ts [--check] [--help]",
       "",
       "Writes the cat's one-line review of its human's life choices to",
       "$MAKEFUN_OUTPUT_DIR/entry.txt (default /output).",
+      "  --check   report the gate result (chars, words, single line)",
+      "            without writing any output",
+      "  --help    show this usage",
+      "",
       "The line is 148 characters — inside the 1-199 char gate.",
     ].join("\n"),
   );
@@ -42,12 +80,20 @@ function main(): void {
     printUsage();
     return;
   }
-  if (REVIEW.length < 1 || REVIEW.length > 199) {
-    console.error(`error: review is ${REVIEW.length} chars (gate is 1-199)`);
-    process.exit(1);
+  const report = validateReview(REVIEW);
+  if (argv.includes("--check")) {
+    console.log(
+      `gate: ${report.ok ? "PASS" : "FAIL"} — ${report.chars} chars, ${report.bytes} bytes, ${report.words} words, single line`,
+    );
+    for (const problem of report.problems) {
+      console.error(`error: ${problem}`);
+    }
+    process.exit(report.ok ? 0 : 1);
   }
-  if (REVIEW.includes("\n")) {
-    console.error("error: review must be a single line");
+  if (!report.ok) {
+    for (const problem of report.problems) {
+      console.error(`error: ${problem}`);
+    }
     process.exit(1);
   }
   const outDir = process.env.MAKEFUN_OUTPUT_DIR ?? "/output";
